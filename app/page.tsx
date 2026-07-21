@@ -1,6 +1,6 @@
 "use client";
 
-import { useMemo, useRef, useState } from "react";
+import { useRef, useState } from "react";
 
 type PatternId =
   | "triangle"
@@ -8,6 +8,8 @@ type PatternId =
   | "hex"
   | "cairo"
   | "brick"
+  | "star"
+  | "rosette"
   | "soft-square"
   | "soft-hex";
 
@@ -15,7 +17,7 @@ type TilingPoint = {
   id: PatternId;
   short: string;
   title: string;
-  family: "classical" | "transition" | "soft";
+  family: "convex" | "nonconvex" | "soft";
   n: number;
   v: number;
   ns: number;
@@ -30,20 +32,20 @@ const POINTS: TilingPoint[] = [
     id: "triangle",
     short: "3³³³³³",
     title: "Triangular tiling",
-    family: "classical",
+    family: "convex",
     n: 6,
     v: 3,
     ns: 6,
     vs: 3,
     description: "Six triangular cells meet at every node; every cell has three corners.",
-    note: "One endpoint of the convex, edge-to-edge window.",
+    note: "One vertex of the convex-mosaic domain.",
     softness: 0,
   },
   {
     id: "square",
     short: "4⁴",
     title: "Square grid",
-    family: "classical",
+    family: "convex",
     n: 4,
     v: 4,
     ns: 4,
@@ -56,20 +58,20 @@ const POINTS: TilingPoint[] = [
     id: "hex",
     short: "6³",
     title: "Hexagonal honeycomb",
-    family: "classical",
+    family: "convex",
     n: 3,
     v: 6,
     ns: 3,
     vs: 6,
     description: "Three cells meet at every node; each cell carries six sharp corners.",
-    note: "The other endpoint of the convex, edge-to-edge window.",
+    note: "The peak of the convex-mosaic domain and the address of planar Voronoi averages.",
     softness: 0,
   },
   {
     id: "cairo",
     short: "C5",
     title: "Cairo pentagonal tiling",
-    family: "classical",
+    family: "convex",
     n: 10 / 3,
     v: 5,
     ns: 10 / 3,
@@ -82,14 +84,40 @@ const POINTS: TilingPoint[] = [
     id: "brick",
     short: "T",
     title: "Brick / T-junction tiling",
-    family: "transition",
+    family: "convex",
     n: 3,
     v: 6,
     ns: 2,
     vs: 4,
     description: "Combinatorially hexagonal, but two boundary meetings are smooth rather than corners.",
-    note: "Same topological address as the honeycomb; a different geometric address.",
+    note: "The irregular convex boundary: local T-junctions reduce the corner counts.",
     softness: 0.28,
+  },
+  {
+    id: "star",
+    short: "N8",
+    title: "Concave eight-corner family",
+    family: "nonconvex",
+    n: 2.5,
+    v: 8,
+    ns: 2,
+    vs: 8,
+    description: "Deeply indented cells can carry many corners while only two sharp sectors meet on average at a node.",
+    note: "This address lies outside the convex-mosaic domain but remains a valid general tiling pattern.",
+    softness: 0.12,
+  },
+  {
+    id: "rosette",
+    short: "N5",
+    title: "Non-convex interlock",
+    family: "nonconvex",
+    n: 4.4,
+    v: 4.8,
+    ns: 4.4,
+    vs: 4.8,
+    description: "Interlocking concave cells reach combinations of node and corner averages excluded by convexity.",
+    note: "The chart records averages, so a region represents whole families rather than a single prototile.",
+    softness: 0.18,
   },
   {
     id: "soft-square",
@@ -127,10 +155,10 @@ const SOURCE_LINKS = [
     href: "https://www.lms.ac.uk/events/lms-ima-crighton-award-lecture-2026",
   },
   {
-    tag: "The discovery",
-    title: "Soft cells and the geometry of seashells",
-    meta: "Domokos, Goriely, Horváth & Regős · PNAS Nexus · 2024",
-    href: "https://academic.oup.com/pnasnexus/article/3/9/pgae311/7754698",
+    tag: "The foundation",
+    title: "Plato’s cube and the natural geometry of fragmentation",
+    meta: "Domokos et al. · PNAS · 2020",
+    href: "https://www.pnas.org/doi/10.1073/pnas.2001037117",
   },
   {
     tag: "The chart",
@@ -139,10 +167,10 @@ const SOURCE_LINKS = [
     href: "https://link.springer.com/article/10.1007/s00010-022-00888-0",
   },
   {
-    tag: "The next step",
-    title: "Soft cells, Kelvin’s foam and the minimal surfaces of Schwarz",
-    meta: "Domokos, Goriely, Horváth & Regős · Proc. R. Soc. A · 2026",
-    href: "https://royalsocietypublishing.org/doi/10.1098/rspa.2025.0322",
+    tag: "The dynamics",
+    title: "A discrete time evolution model for fracture networks",
+    meta: "Domokos, Jerolmack, Kun & Török · CEJOR · 2023",
+    href: "https://link.springer.com/article/10.1007/s10100-022-00838-w",
   },
 ];
 
@@ -153,51 +181,29 @@ function ArrowIcon() {
   return <span aria-hidden="true">↗</span>;
 }
 
-function EulerCurve({ geometric }: { geometric: boolean }) {
-  const path = useMemo(() => {
-    const samples: string[] = [];
-    for (let n = 2.52; n <= 8.2; n += 0.06) {
-      const v = (2 * n) / (n - 2);
-      const x = 54 + ((n - 1) / 7.4) * 612;
-      const y = 426 - ((v - 1) / 8.4) * 360;
-      if (y > 42 && y < 440) samples.push(`${samples.length ? "L" : "M"}${x},${y}`);
-    }
-    return samples.join(" ");
-  }, []);
-
+function RegionMap() {
   return (
     <>
-      {!geometric && <path className="curve curve-full" d={path} />}
-      {!geometric && (
-        <path
-          className="curve curve-convex"
-          d="M219.4,211.7 C248,285 309,328 465.7,340.3"
-        />
-      )}
-      {geometric && (
-        <>
-          <line className="soft-frontier" x1="54" y1="383.1" x2="686" y2="383.1" />
-          <line className="family-ray" x1="54" y1="426" x2="465.7" y2="340.3" />
-          <line className="family-ray" x1="54" y1="426" x2="301.9" y2="297.4" />
-          <line className="family-ray" x1="54" y1="426" x2="219.4" y2="211.7" />
-        </>
-      )}
+      <rect className="region-general" x="54" y="46" width="632" height="337" rx="14" />
+      <path className="region-convex" d="M136.7 297.4 L219.4 211.7 C250 273, 327 332, 467.5 340.3 L219.4 340.3 C184 340.3, 156 322, 136.7 297.4 Z" />
+      <path className="region-convex-edge" d="M136.7 297.4 L219.4 211.7 C250 273, 327 332, 467.5 340.3 L219.4 340.3 C184 340.3, 156 322, 136.7 297.4 Z" />
+      <rect className="region-soft" x="54" y="374" width="632" height="18" rx="9" />
+      <line className="soft-frontier" x1="54" y1="383.1" x2="686" y2="383.1" />
     </>
   );
 }
 
 function TilingChart({
-  mode,
+  region,
   active,
   onPreview,
   onSelect,
 }: {
-  mode: "combinatorial" | "geometric";
+  region: "all" | "convex" | "nonconvex" | "soft";
   active: PatternId;
   onPreview: (id: PatternId | null) => void;
   onSelect: (id: PatternId) => void;
 }) {
-  const geometric = mode === "geometric";
   const xOf = (n: number) => 54 + ((n - 1) / 7.4) * 612;
   const yOf = (v: number) => 426 - ((v - 1) / 8.4) * 360;
 
@@ -219,22 +225,13 @@ function TilingChart({
         ))}
         <line className="axis-line" x1="54" x2="686" y1="426" y2="426" />
         <line className="axis-line" x1="54" x2="54" y1="46" y2="426" />
-        <EulerCurve geometric={geometric} />
-        {!geometric && (
-          <>
-            <text className="region-label convex-label" x="344" y="262">convex-admissible window</text>
-            <text className="region-label extended-label" x="545" y="374">extended / degenerate families</text>
-          </>
-        )}
-        {geometric && (
-          <>
-            <text className="region-label" x="535" y="372">soft-cell frontier · v* = 2</text>
-            <text className="region-label faint" x="385" y="182">same adjacency, fewer sharp corners</text>
-          </>
-        )}
-        {POINTS.filter((point) => geometric || point.family === "classical").map((point) => {
-          const n = geometric ? point.ns : point.n;
-          const v = geometric ? point.vs : point.v;
+        <RegionMap />
+        <text className="region-label general-label" x="500" y="94">REGION II · NON-CONVEX / GENERAL</text>
+        <text className="region-label convex-label" x="272" y="316">REGION I · CONVEX MOSAICS</text>
+        <text className="region-label soft-label" x="500" y="371">REGION III · SOFT FRONTIER</text>
+        {POINTS.filter((point) => region === "all" || point.family === region).map((point) => {
+          const n = point.ns;
+          const v = point.vs;
           const selected = point.id === active;
           return (
             <g
@@ -259,13 +256,13 @@ function TilingChart({
             </g>
           );
         })}
-        <text className="axis-title" x="677" y="462" textAnchor="end">{geometric ? "n* · sharp cell sectors at a node" : "n̄ · cells meeting at a node"}</text>
-        <text className="axis-title axis-y" transform="translate(16 60) rotate(-90)" textAnchor="end">{geometric ? "v* · sharp corners per cell" : "v̄ · nodes around a cell"}</text>
+        <text className="axis-title" x="677" y="462" textAnchor="end">n* · sharp cell sectors at a node</text>
+        <text className="axis-title axis-y" transform="translate(16 60) rotate(-90)" textAnchor="end">v* · sharp corners per cell</text>
       </svg>
       <div className="chart-legend" aria-hidden="true">
-        <span><i className="dot classical" /> classical</span>
-        {geometric && <span><i className="dot transition" /> smooth junctions</span>}
-        {geometric && <span><i className="dot soft" /> soft frontier</span>}
+        <span><i className="dot convex" /> convex</span>
+        <span><i className="dot nonconvex" /> non-convex</span>
+        <span><i className="dot soft" /> soft frontier</span>
       </div>
     </div>
   );
@@ -331,6 +328,40 @@ function PatternLayer({ id, softness }: { id: PatternId; softness: number }) {
         </g>
       ))}</>
     );
+  }
+
+  if (id === "star") {
+    const stars = [];
+    for (let row = -1; row < 6; row++) {
+      for (let col = -1; col < 8; col++) {
+        const cx = col * 92 + (row % 2 ? 46 : 0);
+        const cy = row * 86 + 22;
+        const points = Array.from({ length: 16 }, (_, i) => {
+          const angle = -Math.PI / 2 + (Math.PI * i) / 8;
+          const radius = i % 2 ? 24 + softness * 8 : 48;
+          return `${cx + Math.cos(angle) * radius},${cy + Math.sin(angle) * radius}`;
+        }).join(" ");
+        stars.push(<polygon key={`${row}-${col}`} className={Math.abs(cx - 320) < 28 && Math.abs(cy - 240) < 45 ? "tile-highlight" : "tile-line"} points={points} />);
+      }
+    }
+    return <>{stars}</>;
+  }
+
+  if (id === "rosette") {
+    const rosettes = [];
+    for (let row = -1; row < 7; row++) {
+      for (let col = -1; col < 9; col++) {
+        const cx = col * 78 + (row % 2 ? 39 : 0) - 12;
+        const cy = row * 72 - 6;
+        const points = Array.from({ length: 12 }, (_, i) => {
+          const angle = (Math.PI * 2 * i) / 12;
+          const radius = i % 3 === 1 ? 23 + softness * 12 : 42;
+          return `${cx + Math.cos(angle) * radius},${cy + Math.sin(angle) * radius}`;
+        }).join(" ");
+        rosettes.push(<polygon key={`${row}-${col}`} className={Math.abs(cx - 320) < 30 && Math.abs(cy - 240) < 40 ? "tile-highlight" : "tile-line"} points={points} />);
+      }
+    }
+    return <>{rosettes}</>;
   }
 
   if (id === "brick") {
@@ -441,7 +472,7 @@ function TilingViewer({ point }: { point: TilingPoint }) {
         <span className="drag-hint">drag to pan · scroll to zoom</span>
       </div>
       <div className="viewer-controls">
-        <label htmlFor="softness">Edge bending</label>
+        <label htmlFor="softness">Shape variation</label>
         <input id="softness" type="range" min="0" max="1" step="0.01" value={softness} onChange={(event) => setSoftness(Number(event.target.value))} />
         <output>{Math.round(softness * 100)}%</output>
       </div>
@@ -459,8 +490,8 @@ function TilingViewer({ point }: { point: TilingPoint }) {
 }
 
 export default function Home() {
-  const [mode, setMode] = useState<"combinatorial" | "geometric">("geometric");
-  const [selected, setSelected] = useState<PatternId>("soft-hex");
+  const [regionFilter, setRegionFilter] = useState<"all" | "convex" | "nonconvex" | "soft">("all");
+  const [selected, setSelected] = useState<PatternId>("square");
   const [preview, setPreview] = useState<PatternId | null>(null);
   const activeId = preview ?? selected;
   const activePoint = POINTS.find((point) => point.id === activeId) ?? POINTS[0];
@@ -481,12 +512,12 @@ export default function Home() {
       </nav>
 
       <header className="hero" id="top">
-        <div className="hero-kicker"><span>Interactive field guide</span><span>2D tilings · 2026</span></div>
+        <div className="hero-kicker"><span>Interactive field guide</span><span>The metric symbolic plane · 2D</span></div>
         <div className="hero-grid">
           <div className="hero-copy">
-            <p className="eyebrow">A geometry of how space divides</p>
-            <h1>Hard corners.<br /><em>Soft worlds.</em></h1>
-            <p className="hero-deck">From Plato’s polyhedra to Plateau’s foams, a tiny pair of averages can locate an astonishing range of mosaics—and show how straight-edged cells bend into the forms seen in shells, tissues, rivers, and architecture.</p>
+            <p className="eyebrow">A map of how space divides</p>
+            <h1>Every tiling<br />has an <em>address.</em></h1>
+            <p className="hero-deck">Two averages organize a vast landscape of planar tilings. Convex mosaics form a bounded island, non-convex tilings range through a wider sea, and soft cells mark one special frontier.</p>
             <div className="hero-actions">
               <a className="primary-button" href="#atlas">Explore the symbolic plane <span>↘</span></a>
               <a className="text-link" href="#ideas">Start with the key ideas <span>→</span></a>
@@ -494,15 +525,15 @@ export default function Home() {
           </div>
           <div className="hero-pattern" aria-hidden="true">
             <svg viewBox="0 0 600 600">
-              <PatternLayer id="soft-hex" softness={1} />
+              <PatternLayer id="square" softness={0} />
             </svg>
-            <div className="hero-caption"><span>v* = 2</span><span>the planar soft-cell frontier</span></div>
+            <div className="hero-caption"><span>(4, 4)</span><span>the square-grid address</span></div>
           </div>
         </div>
         <div className="hero-facts">
-          <div><strong>n̄</strong><span>cells meeting at an average node</span></div>
-          <div><strong>v̄</strong><span>nodes around an average cell</span></div>
-          <div><strong>v*</strong><span>actual sharp corners that remain</span></div>
+          <div><strong>n*</strong><span>sharp cell sectors at an average node</span></div>
+          <div><strong>v*</strong><span>sharp corners around an average cell</span></div>
+          <div><strong>3</strong><span>regions to use as a visual field guide</span></div>
         </div>
       </header>
 
@@ -510,31 +541,30 @@ export default function Home() {
         <div className="section-heading">
           <div>
             <p className="eyebrow">01 · The atlas</p>
-            <h2>One chart.<br />Two ways of seeing.</h2>
+            <h2>Three regions.<br />One symbolic plane.</h2>
           </div>
-          <p>Topology counts meetings. Geometry asks whether those meetings are actually sharp. Switch views, then hover over a point to preview it or click to keep it in the viewer.</p>
+          <p>Use the region filters to read the map. Hover over a key point to preview its tiling; click to keep it in the viewer, then pan, zoom, and vary its shape.</p>
         </div>
 
-        <div className="atlas-tabs" role="tablist" aria-label="Chart mode">
-          <button className={mode === "combinatorial" ? "active" : ""} onClick={() => {
-            setMode("combinatorial");
-            setPreview(null);
-            const current = POINTS.find((point) => point.id === selected);
-            if (current?.family !== "classical") setSelected(selected === "soft-square" ? "square" : "hex");
-          }} role="tab" aria-selected={mode === "combinatorial"}>
-            <span>01</span> Combinatorial plane <small>who meets whom</small>
-          </button>
-          <button className={mode === "geometric" ? "active" : ""} onClick={() => { setMode("geometric"); setPreview(null); }} role="tab" aria-selected={mode === "geometric"}>
-            <span>02</span> Corner plane <small>where corners survive</small>
-          </button>
+        <div className="atlas-tabs" role="tablist" aria-label="Filter tiling regions">
+          {([
+            ["all", "All regions", "the whole field"],
+            ["convex", "Convex", "bounded island"],
+            ["nonconvex", "Non-convex", "wider sea"],
+            ["soft", "Soft", "lower frontier"],
+          ] as const).map(([id, label, note], index) => (
+            <button key={id} className={regionFilter === id ? "active" : ""} onClick={() => { setRegionFilter(id); setPreview(null); }} role="tab" aria-selected={regionFilter === id}>
+              <span>0{index + 1}</span> {label} <small>{note}</small>
+            </button>
+          ))}
         </div>
 
         <div className="atlas-grid">
           <div>
-            <TilingChart mode={mode} active={activeId} onPreview={setPreview} onSelect={setSelected} />
+            <TilingChart region={regionFilter} active={activeId} onPreview={setPreview} onSelect={setSelected} />
             <div className="chart-explainer">
-              <span>{mode === "combinatorial" ? "Euler’s balance" : "Two-vertex theorem"}</span>
-              <p>{mode === "combinatorial" ? "For large balanced planar tilings, 1/n̄ + 1/v̄ = 1/2. The familiar triangle–square–hexagon trio sits on the highlighted convex segment." : "Smooth a junction and the topological counts stay put while sharp-corner counts move toward the origin. Normal periodic planar cells stop at v* = 2."}</p>
+              <span>The metric symbolic plane</span>
+              <p>The bounded island is the domain of convex mosaics. Concave and more general tilings can occupy the wider field. Soft cells sit on the two-corner shoreline—not at the center of the story.</p>
             </div>
           </div>
           <TilingViewer key={activePoint.id} point={activePoint} />
@@ -543,34 +573,34 @@ export default function Home() {
 
       <section className="ideas-section" id="ideas">
         <div className="section-heading light">
-          <div><p className="eyebrow">02 · The key ideas</p><h2>The route from<br />Plato to Plateau.</h2></div>
-          <p>Four moves are enough to follow the story: count, constrain, bend, then look back at nature.</p>
+          <div><p className="eyebrow">02 · The key ideas</p><h2>How to read<br />the map.</h2></div>
+          <p>Start with an address, then ask what geometry is allowed there. The three colors are a guide to broad families, not three rigid taxonomic boxes.</p>
         </div>
         <div className="ideas-list">
           <article>
             <span className="idea-number">I</span>
-            <div><p className="idea-kicker">Count</p><h3>A mosaic gets an address.</h3><p>Average how many cells meet at a node, n̄, and how many nodes surround a cell, v̄. Many visually different tilings share the same address.</p></div>
-            <div className="idea-formula">1/n̄ + 1/v̄ = 1/2</div>
+            <div><p className="idea-kicker">Coordinates</p><h3>A mosaic gets an address.</h3><p>Average the sharp cell sectors at a node, n*, and the sharp corners around a cell, v*. Many visually different tilings can share the same address.</p></div>
+            <div className="idea-formula">(n*, v*)</div>
           </article>
           <article>
             <span className="idea-number">II</span>
-            <div><p className="idea-kicker">Constrain</p><h3>Convexity picks out a window.</h3><p>For ordinary convex edge-to-edge mosaics, both averages are at least three. On the Euler curve this leaves the arc from hexagons (3,6) through squares (4,4) to triangles (6,3).</p></div>
+            <div><p className="idea-kicker">Region I · the island</p><h3>Convexity picks out a bounded domain.</h3><p>Convex normal mosaics are confined to the central “home plate.” Triangles, squares, hexagons, and mixed convex mosaics provide memorable landmarks.</p></div>
             <div className="mini-axis"><i /><b /><i /></div>
           </article>
           <article>
             <span className="idea-number">III</span>
-            <div><p className="idea-kicker">Bend</p><h3>Adjacency survives; corners do not.</h3><p>Curving an edge can turn a sharp meeting into a smooth one without cutting or gluing the tiling. That keeps (n̄,v̄) fixed but lowers the corner counts (n*,v*).</p></div>
+            <div><p className="idea-kicker">Region II · the sea</p><h3>Non-convex cells escape the island.</h3><p>Concavities and interlocking shapes permit coordinate pairs excluded by convexity. The surrounding field is therefore much larger than the familiar Platonic corridor.</p></div>
             <div className="bend-demo"><span /><span /><span /></div>
           </article>
           <article>
             <span className="idea-number">IV</span>
-            <div><p className="idea-kicker">Minimize</p><h3>Soft cells live on the frontier.</h3><p>A normal periodic planar cell cannot lose every corner: the lower bound is two. In three dimensions the corresponding minimum is zero—opening a route toward foams and minimal surfaces.</p></div>
+            <div><p className="idea-kicker">Region III · the shoreline</p><h3>Soft cells mark one limiting case.</h3><p>Smoothing can preserve adjacency while reducing sharp corners. For normal periodic planar cells, v* = 2 is the lower frontier—important, but only one edge of the larger atlas.</p></div>
             <div className="soft-symbol">2<span>corners in 2D</span></div>
           </article>
         </div>
         <aside className="nuance-card">
           <span>About those “regions”</span>
-          <p>Your memory is right in spirit, with an important caveat. Convex normal mosaics fit inside the central arc, but these two averages alone cannot certify convexity—some non-convex tilings share the same address. The genuinely new region appears when we count <em>sharp corners</em>: smooth junctions move below the classical curve and soft cells reach the v* = 2 frontier while retaining their original adjacency.</p>
+          <p>Yes: the useful visual reading is a bounded convex domain, a broader non-convex/general domain, and the soft-cell frontier. The caveat is that an address alone does not prove a cell is convex—different families can overlap at the same averages—so the diagram is a map of possibilities, not a perfect classifier.</p>
         </aside>
       </section>
 

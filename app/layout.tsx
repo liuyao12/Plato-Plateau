@@ -9,19 +9,19 @@ export const metadata: Metadata = {
   metadataBase: new URL(siteUrl),
   title: "From Plato to Plateau — An Interactive Atlas of Tilings",
   description:
-    "Explore the symbolic plane of classical mosaics, smooth junctions, and soft cells through an interactive chart and tiling viewer.",
-  keywords: ["soft cells", "tilings", "tessellations", "geometry", "symbolic plane", "Alain Goriely", "Gábor Domokos"],
+    "Explore convex, non-convex, and soft tiling regions through an interactive symbolic plane and tiling viewer.",
+  keywords: ["tilings", "tessellations", "geometry", "symbolic plane", "convex mosaics", "non-convex tilings", "soft cells", "Alain Goriely", "Gábor Domokos"],
   authors: [{ name: "From Plato to Plateau" }],
   openGraph: {
     title: "From Plato to Plateau",
-    description: "An interactive atlas of tilings and soft cells.",
+    description: "An interactive atlas of the symbolic plane and its three tiling regions.",
     type: "website",
     images: [{ url: "/og.png", width: 1729, height: 910, alt: "From Plato to Plateau interactive tiling atlas" }],
   },
   twitter: {
     card: "summary_large_image",
     title: "From Plato to Plateau",
-    description: "An interactive atlas of tilings and soft cells.",
+    description: "An interactive atlas of the symbolic plane and its three tiling regions.",
     images: ["/og.png"],
   },
   icons: { icon: `${basePath}/favicon.svg`, shortcut: `${basePath}/favicon.svg` },
